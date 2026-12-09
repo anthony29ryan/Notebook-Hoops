@@ -21,7 +21,7 @@ public class Game : MonoBehaviour
         new Lv{name="On the move", tip="Time your shot. The hoop is moving!", speed=130},
         new Lv{name="Speed up", tip="Faster now, and it likes to stop and turn.", speed=210, pause=true},
         new Lv{name="Eraser block", tip="Watch out for the eraser!", speed=170, eraser=true},
-        new Lv{name="Windy page", tip="The wind pushes your ball and shifts often. Aim upwind.", speed=170, wind=true},
+        new Lv{name="Windy page", tip="The wind pushes your ball. Aim upwind.", speed=170, wind=true},
         new Lv{name="Tiny hoop", tip="Smaller rim. Steady hands.", speed=170, tiny=true},
     };
 
