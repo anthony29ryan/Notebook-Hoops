@@ -264,12 +264,12 @@ public class Game : MonoBehaviour
 
         // ---- Pause ----
         pPause = Panel("Pause", 0f); Tint(pPause);
-        var ps = Sticky_(pPause, 300, 50, 360, 341, -1.5f, 150, 70, 22, 3, true);
+        var ps = Sticky_(pPause, 300, 100, 360, 341, -1.5f, 150, 70, 22, 3, true);
         T(ps.transform, "Paused", 0, 24, 360, 50, 50, Ink, true, TextAnchor.MiddleCenter);
         Btn(ps.transform, "Resume", 70, 86, 220, 41, 28, 1, 0, () => SetPaused(false));
         Btn(ps.transform, "Restart level", 70, 139, 220, 39, 26, 0, 0, () => Begin(endless ? 0 : level));
         Btn(ps.transform, "Exit to menu", 70, 190, 220, 39, 26, 0, 0, () => Go(Mode.Levels));
-        VolumeRow(ps.transform, 28, 245, 34, 90, 10, 1.5f, 10, 22, 56, "sound", 48);
+        VolumeRow(ps.transform, 36, 245, 34, 90, 10, 1.5f, 10, 22, 40, "sound", 48);
         CheckBox(ps.transform, 127, 291, 26, 10, "mute (M)", 22);
 
         // ---- Level complete ----

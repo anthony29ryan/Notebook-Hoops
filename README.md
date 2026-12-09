@@ -2,6 +2,14 @@
 
 A hand-drawn, paper-notebook basketball game built in Unity 6 (2D, URP). Drag back and let go to shoot hoops across six levels, or chain baskets in Endless mode.
 
+## Screenshots
+| | |
+|---|---|
+| ![Title](docs/screenshots/title.png) | ![Level select](docs/screenshots/levels.png) |
+| ![Aiming](docs/screenshots/aiming.png) | ![Swish](docs/screenshots/swish.png) |
+| ![Paused](docs/screenshots/pause.png) | ![Level cleared](docs/screenshots/cleared.png) |
+| ![Out of shots](docs/screenshots/out-of-shots.png) | |
+
 ## Features
 - Drag-to-shoot ball with aim dots and custom physics (gravity, rim and backboard hits, depth scaling)
 - 6 levels: warm-up, moving hoop, speed-up, eraser block, wind, tiny hoop
