@@ -8,6 +8,12 @@ public class NHImporter : AssetPostprocessor
     {
         if (!assetPath.Contains("Resources/NotebookHoops/")) return;
         var ti = (TextureImporter)assetImporter;
+        if (assetPath.Contains("/cursor/")) // hardware mouse cursor, not a sprite
+        {
+            ti.textureType = TextureImporterType.Cursor; ti.alphaIsTransparency = true;
+            ti.textureCompression = TextureImporterCompression.Uncompressed; ti.mipmapEnabled = false;
+            return;
+        }
         ti.textureType = TextureImporterType.Sprite;
         ti.spriteImportMode = SpriteImportMode.Single;
         ti.spritePixelsPerUnit = 200;

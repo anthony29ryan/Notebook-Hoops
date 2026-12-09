@@ -78,6 +78,7 @@ public class Game : MonoBehaviour
         if (FindAnyObjectByType<EventSystem>() == null)
             new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
         BuildWorld(); BuildUI(); ApplyVolume(); RefreshDisplay();
+        var cur = Resources.Load<Texture2D>("NotebookHoops/cursor/cursor"); if (cur) Cursor.SetCursor(cur, new Vector2(5, 4), CursorMode.Auto);
         Go(Mode.Title);
         gameObject.AddComponent<DevShots>();
     }
@@ -91,10 +92,26 @@ public class Game : MonoBehaviour
         else if (k == 6) Go(Mode.ExitConfirm);
     }
 
+    // The handoff's 12px aim dot goes soft when scaled up; draw a crisp anti-aliased one at the same world size (0.06 units).
+    static Sprite dotSpr;
+    static Sprite CrispDot()
+    {
+        if (dotSpr) return dotSpr;
+        const int N = 128; var t = new Texture2D(N, N, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear };
+        var c = new Color32[N * N];
+        for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x + .5f, y + .5f), new Vector2(N / 2f, N / 2f));
+                c[y * N + x] = new Color(0.137f, 0.208f, 0.541f, Mathf.Clamp01(N / 2f - d));
+            }
+        t.SetPixels32(c); t.Apply();
+        return dotSpr = Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(.5f, .5f), N / 0.06f, 0, SpriteMeshType.FullRect);
+    }
+
     SpriteRenderer SR(string spr, Transform parent, int order, float x = 0, float y = 0)
     {
         var go = new GameObject(spr); go.transform.SetParent(parent, false); go.transform.localPosition = new Vector3(x, y, 0);
-        var r = go.AddComponent<SpriteRenderer>(); r.sprite = S(spr); r.sortingOrder = order; return r;
+        var r = go.AddComponent<SpriteRenderer>(); r.sprite = spr == "fx/aim_dot" ? CrispDot() : S(spr); r.sortingOrder = order; return r;
     }
 
     void BuildWorld()
@@ -499,7 +516,9 @@ public class Game : MonoBehaviour
             if (ptr.press.wasPressedThisFrame && Vector2.Distance(p, new Vector2(bx, by)) < 90) { dragging = true; dragStart = p; }
             if (dragging)
             {
-                pull = Vector2.ClampMagnitude(p - dragStart, 150);
+                // the cursor can't leave a fullscreen screen, so boost the drag when there isn't 150px of room below the grab point
+                float room = Mathf.Max(50f, 536f - dragStart.y);
+                pull = Vector2.ClampMagnitude((p - dragStart) * Mathf.Clamp(150f / room, 1f, 3f), 150);
                 if (ptr.press.wasReleasedThisFrame || !ptr.press.isPressed)
                 {
                     dragging = false; Launch(pull);
