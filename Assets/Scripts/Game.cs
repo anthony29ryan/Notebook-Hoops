@@ -20,12 +20,12 @@ public class Game : MonoBehaviour
         new Lv{name="Warm-up", tip="Drag the ball back and let go.", speed=0},
         new Lv{name="On the move", tip="Time your shot. The hoop is moving!", speed=130},
         new Lv{name="Speed up", tip="Faster now, and it likes to stop and turn.", speed=210, pause=true},
-        new Lv{name="Eraser block", tip="Watch out for the eraser!", speed=130, eraser=true},
-        new Lv{name="Windy page", tip="The wind pushes your ball. Aim upwind.", speed=120, wind=true},
+        new Lv{name="Eraser block", tip="Watch out for the eraser!", speed=170, eraser=true},
+        new Lv{name="Windy page", tip="The wind pushes your ball and shifts often. Aim upwind.", speed=170, wind=true},
         new Lv{name="Tiny hoop", tip="Smaller rim. Steady hands.", speed=170, tiny=true},
     };
 
-    [Serializable] class Save { public int unlocked = 1, best, vol = 80; public int[] stars = new int[7]; public bool muted; }
+    [Serializable] class Save { public int unlocked = 1, best, vol = 80, music = 75, fx = 100, resW, resH; public int[] stars = new int[7]; public bool muted, full = true; }
     const string KEY = "notebookHoops.v1";
     Save sv;
 
@@ -46,18 +46,18 @@ public class Game : MonoBehaviour
     Canvas canvas; RectTransform stage;
     RectTransform pTitle, pLevels, pSettings, pExit, pHud, pPause, pDone, pOver, hudLevel, hudEndless;
     Text powerTxt, dragHint, windTxt, tipTitle, tipBody;
-    RectTransform note, windBox; Image[] boxes = new Image[5], checks = new Image[5], shotIcons = new Image[8];
+    RectTransform note, windBox; Image[] boxes = new Image[5], checks = new Image[5], shotIcons = new Image[3];
     float[] checkT = new float[5];
     Text eScore, eBest, eSpeed, ePage, badgeTxt, badgeSub; Image badge;
     Image muteIcon, paper; float wipeT = -1, noteT;
     Text doneTitle, doneInfo, doneHint, overInfo; Button doneNext; Text doneNextTxt; Image[] doneStars = new Image[3];
     Image[] overBoxes = new Image[5], overChecks = new Image[5]; float panelAge, doneAge;
-    class VolRow { public Image fill; public Text val; public float w, h; }
+    class VolRow { public Image fill; public Text val; public float w, h; public Func<int> get; public bool master; }
     List<VolRow> vols = new List<VolRow>(); List<Image> ticks = new List<Image>(); List<Image> lockables = new List<Image>();
     Text[] cardStars = new Text[6]; Text bestTxt;
     class PopItem { public Text tx; public float age, x, y; }
     List<PopItem> pops = new List<PopItem>(); List<Image> confetti = new List<Image>(); List<Vector3> cvel = new List<Vector3>(); List<float> cspin = new List<float>();
-    AudioSource sfx; Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
+    AudioSource sfx, bgm, windSrc; Text fsTxt, resTxt; List<Vector2Int> resList = new List<Vector2Int>(); int resIdx; Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
     Vector2 clickPos;
 
     static Vector3 W(float x, float y) => new Vector3((x - 480) / 100f, (270 - y) / 100f, 0);
@@ -72,9 +72,12 @@ public class Game : MonoBehaviour
         cam = Camera.main; cam.orthographic = true; cam.transform.position = new Vector3(0, 0, -10);
         cam.backgroundColor = H("#E9E8E4"); cam.clearFlags = CameraClearFlags.SolidColor;
         sfx = gameObject.AddComponent<AudioSource>();
+        bgm = gameObject.AddComponent<AudioSource>(); bgm.clip = Resources.Load<AudioClip>("NotebookHoops/audio/bgm"); bgm.loop = true; if (bgm.clip) bgm.Play();
+        windSrc = gameObject.AddComponent<AudioSource>(); windSrc.clip = Resources.Load<AudioClip>("NotebookHoops/audio/sfx_wind"); windSrc.loop = true;
+        InitDisplay();
         if (FindAnyObjectByType<EventSystem>() == null)
             new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
-        BuildWorld(); BuildUI(); ApplyVolume();
+        BuildWorld(); BuildUI(); ApplyVolume(); RefreshDisplay();
         Go(Mode.Title);
         gameObject.AddComponent<DevShots>();
     }
@@ -136,19 +139,22 @@ public class Game : MonoBehaviour
         return Wire(im, 0, a);
     }
 
-    // Volume row from the design: [label] (-) [hatched bar] (+) value. Sizes in design px.
-    void VolumeRow(Transform p, float x, float y, float d, float barW, float barH, float bd, float gap, float font, float valW, string label, float labelW)
+    // Volume row from the design: [label] (-) [hatched bar, draggable] (+) value. Sizes in design px.
+    void VolumeRow(Transform p, float x, float y, float d, float barW, float barH, float bd, float gap, float font, float valW, string label, float labelW, Func<int> get, Action<int> set, bool master = false)
     {
-        var vr = new VolRow { w = barW - 2 * bd };
+        var vr = new VolRow { w = barW - 2 * bd, get = get, master = master };
         if (label != null) { T(p, label, x, y, labelW, d, font, Ink, false, TextAnchor.MiddleLeft); x += labelW + gap; }
-        Circle(p, x, y, d, () => SetVol(sv.vol - 10), null, "−", font * 1.1f); x += d + gap;
+        Circle(p, x, y, d, () => set(Mathf.Max(0, get() - 10) / 10 * 10), null, "−", font * 1.1f); x += d + gap;
         float by = y + (d - barH) / 2;
         var back = Img(p, "ui/score_box", x + bd, by + bd, barW - 2 * bd, barH - 2 * bd); back.sprite = null; back.color = Color.white;
         var ol = back.gameObject.AddComponent<Outline>(); ol.effectColor = Ink; ol.effectDistance = new Vector2(bd * 2, bd * 2);
         var f = Img(p, "ui/hatch_orange_tile", x + bd, by + bd, barW - 2 * bd, barH - 2 * bd, false, true);
         f.rectTransform.pivot = new Vector2(0, 0.5f); f.rectTransform.anchoredPosition = new Vector2((x + bd) * 2, -(by + barH / 2) * 2);
-        vr.fill = f; vr.h = (barH - 2 * bd) * 2; x += barW + gap;
-        Circle(p, x, y, d, () => SetVol(sv.muted ? 10 : sv.vol + 10), null, "+", font * 1.1f); x += d + gap;
+        vr.fill = f; vr.h = (barH - 2 * bd) * 2;
+        var hit = Img(p, "ui/score_box", x, y, barW, d); hit.sprite = null; hit.color = new Color(1, 1, 1, 0); hit.raycastTarget = true;
+        hit.gameObject.AddComponent<SliderDrag>().onValue = v => { set(Mathf.RoundToInt(v * 100)); };
+        x += barW + gap;
+        Circle(p, x, y, d, () => set(Mathf.Min(100, get() / 10 * 10 + 10)), null, "+", font * 1.1f); x += d + gap;
         vr.val = T(p, "", x, y, valW, d, font, Ink, false, TextAnchor.MiddleLeft);
         vols.Add(vr);
     }
@@ -213,9 +219,19 @@ public class Game : MonoBehaviour
         var sh = R(pSettings, "h", 110, 26, 500, 60); sh.localRotation = Quaternion.Euler(0, 0, 1.5f);
         T(sh, "Settings", 0, 0, 500, 60, 44, Ink, true);
         Btn(pSettings, "← back", 808, 34, 112, 36, 24, 0, 0, () => Go(Mode.Title));
-        VolumeRow(pSettings, 110, 140, 42, 260, 14, 2, 14, 28, 90, "Sound", 100);
-        CheckBox(pSettings, 110, 216, 36, 14, "Mute everything", 28);
-        T(pSettings, "(or press M)", 345, 220, 200, 30, 22, InkMuted);
+        Func<int> mg = () => sv.muted ? 0 : sv.vol;
+        VolumeRow(pSettings, 110, 108, 42, 260, 14, 2, 14, 28, 100, "Master", 120, mg, SetVol, true);
+        VolumeRow(pSettings, 110, 162, 42, 260, 14, 2, 14, 28, 100, "Music", 120, () => sv.music, v => { sv.music = Mathf.Clamp(v, 0, 100); ApplyVolume(); });
+        VolumeRow(pSettings, 110, 216, 42, 260, 14, 2, 14, 28, 100, "Effects", 120, () => sv.fx, v => { sv.fx = Mathf.Clamp(v, 0, 100); ApplyVolume(); });
+        CheckBox(pSettings, 110, 276, 36, 14, "Mute everything", 28);
+        T(pSettings, "(or press M)", 345, 280, 200, 30, 22, InkMuted);
+        T(pSettings, "Display", 110, 340, 120, 46, 28, Ink, false, TextAnchor.MiddleLeft);
+        var fsB = Btn(pSettings, "", 244, 340, 200, 46, 26, 0, 0, () => { sv.full = !sv.full; ApplyDisplay(); });
+        fsTxt = fsB.GetComponentInChildren<Text>();
+        T(pSettings, "Resolution", 110, 398, 130, 46, 28, Ink, false, TextAnchor.MiddleLeft);
+        Btn(pSettings, "◀", 244, 398, 46, 46, 22, 0, 0, () => StepRes(-1));
+        resTxt = T(pSettings, "", 296, 398, 180, 46, 26, Ink, false, TextAnchor.MiddleCenter);
+        Btn(pSettings, "▶", 482, 398, 46, 46, 22, 0, 0, () => StepRes(1));
 
         // ---- Exit confirm ----
         pExit = Panel("Exit", 0f); Tint(pExit);
@@ -235,8 +251,8 @@ public class Game : MonoBehaviour
             boxes[i] = Img(hudLevel, "ui/score_box", 172 + i * 32, 24, 26, 26);
             checks[i] = Img(boxes[i].transform, "ui/check", 0, 0, 26, 26);
         }
-        T(hudLevel, "Shots:", 640, 24, 100, 34, 26, Ink);
-        for (int i = 0; i < 8; i++) shotIcons[i] = Img(hudLevel, "sprites/ball_256", 706 + i * 28, 28, 22, 22);
+        T(hudLevel, "Shots:", 700, 24, 100, 34, 26, Ink);
+        for (int i = 0; i < 3; i++) shotIcons[i] = Img(hudLevel, "sprites/ball_256", 784 + i * 28, 28, 22, 22);
         var tag = Img(hudLevel, "ui/button_outline_9slice", 92, 64, 250, 32, true);
         T(tag.transform, "drag back, let go to shoot", 0, 0, 250, 32, 18, Ink, false, TextAnchor.MiddleCenter);
         var nt = Sticky_(hudLevel, 320, 52, 320, 72, 0, 90, 60, 18, -4); note = nt.rectTransform; note.pivot = new Vector2(.5f, 1);
@@ -269,7 +285,7 @@ public class Game : MonoBehaviour
         Btn(ps.transform, "Resume", 70, 86, 220, 41, 28, 1, 0, () => SetPaused(false));
         Btn(ps.transform, "Restart level", 70, 139, 220, 39, 26, 0, 0, () => Begin(endless ? 0 : level));
         Btn(ps.transform, "Exit to menu", 70, 190, 220, 39, 26, 0, 0, () => Go(Mode.Levels));
-        VolumeRow(ps.transform, 36, 245, 34, 90, 10, 1.5f, 10, 22, 40, "sound", 48);
+        VolumeRow(ps.transform, 36, 245, 34, 90, 10, 1.5f, 10, 22, 40, "sound", 48, mg, SetVol, true);
         CheckBox(ps.transform, 127, 291, 26, 10, "mute (M)", 22);
 
         // ---- Level complete ----
@@ -331,14 +347,15 @@ public class Game : MonoBehaviour
         if (!inGame) { bs = B.None; paper.gameObject.SetActive(false); wipeT = -1; }
         if (m != Mode.Done) foreach (var c in confetti) c.gameObject.SetActive(false);
         if (m == Mode.Levels) RefreshCards();
+        if (m != Mode.Play && windSrc) windSrc.Stop();
         RefreshVol();
     }
 
     public void Begin(int lvl)
     {
         level = lvl; endless = lvl == 0;
-        baskets = score = streak = tier = shotsFired = 0; shotsLeft = 8; page = 1; cleanRun = true; newBestShown = false;
-        hx = 480; hdir = 1; pauseT = shake = netK = 0; wind = 0; windT = 0; ex = 180; edir = 1; pending = 0;
+        baskets = score = streak = tier = shotsFired = 0; shotsLeft = 3; page = 1; cleanRun = true; newBestShown = false;
+        hx = 480; hdir = 1; pauseT = shake = netK = 0; wind = 0; windT = 0; ex = endless ? 180 : 480; edir = 1; pending = 0;
         foreach (var p in pops) if (p.tx) Destroy(p.tx.gameObject); pops.Clear();
         hudLevel.gameObject.SetActive(!endless); hudEndless.gameObject.SetActive(endless);
         if (!endless) { tipTitle.text = $"Level {lvl} · {Lvls[lvl - 1].name}"; tipBody.text = Lvls[lvl - 1].tip; noteT = 0; }
@@ -356,11 +373,33 @@ public class Game : MonoBehaviour
 #endif
     }
 
+    void InitDisplay()
+    {
+        var seen = new HashSet<Vector2Int>();
+        foreach (var r in Screen.resolutions) { var v = new Vector2Int(r.width, r.height); if (v.x >= 800 && seen.Add(v)) resList.Add(v); }
+        if (resList.Count == 0) resList.Add(new Vector2Int(1920, 1080));
+        resList.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
+        var cur = sv.resW > 0 ? new Vector2Int(sv.resW, sv.resH) : new Vector2Int(Screen.width, Screen.height);
+        resIdx = 0; float best = float.MaxValue;
+        for (int i = 0; i < resList.Count; i++) { float d = (resList[i] - cur).sqrMagnitude; if (d < best) { best = d; resIdx = i; } }
+        if (sv.resW > 0 && !Application.isEditor) Screen.SetResolution(resList[resIdx].x, resList[resIdx].y, sv.full ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
+        RefreshDisplay();
+    }
+    void StepRes(int d) { resIdx = (resIdx + d + resList.Count) % resList.Count; ApplyDisplay(); }
+    void ApplyDisplay()
+    {
+        var r = resList[resIdx]; sv.resW = r.x; sv.resH = r.y; SaveNow();
+        Screen.SetResolution(r.x, r.y, sv.full ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
+        RefreshDisplay();
+    }
+    void RefreshDisplay() { if (fsTxt) fsTxt.text = sv.full ? "Fullscreen" : "Windowed"; if (resTxt) resTxt.text = resList[resIdx].x + " × " + resList[resIdx].y; }
+
     void SaveNow() { PlayerPrefs.SetString(KEY, JsonUtility.ToJson(sv)); PlayerPrefs.Save(); }
 
     void ApplyVolume()
     {
         AudioListener.volume = sv.muted ? 0 : sv.vol / 100f; // amplitude v/100 == 20*log10(v/100) dB
+        sfx.volume = sv.fx / 100f; bgm.volume = 0.4f * sv.music / 100f; windSrc.volume = 0.5f * sv.fx / 100f;
         SaveNow(); RefreshVol();
     }
 
@@ -368,8 +407,8 @@ public class Game : MonoBehaviour
     {
         foreach (var v in vols)
         {
-            v.fill.rectTransform.sizeDelta = new Vector2(v.w * 2 * (sv.muted ? 0 : sv.vol) / 100f, v.h);
-            v.val.text = sv.muted ? "muted" : sv.vol + "%";
+            v.fill.rectTransform.sizeDelta = new Vector2(v.w * 2 * v.get() / 100f, v.h);
+            v.val.text = v.master && sv.muted ? "muted" : v.get() + "%";
         }
         foreach (var t in ticks) t.enabled = sv.muted;
         if (muteIcon) muteIcon.sprite = S(sv.muted ? "ui/icon_muted" : "ui/icon_sound");
@@ -397,18 +436,20 @@ public class Game : MonoBehaviour
         else
         {
             for (int i = 0; i < 5; i++) checks[i].gameObject.SetActive(i < baskets);
-            for (int i = 0; i < 8; i++) shotIcons[i].color = new Color(1, 1, 1, i < 8 - shotsLeft ? 0.18f : 1);
+            for (int i = 0; i < 3; i++) shotIcons[i].color = new Color(1, 1, 1, i < 3 - shotsLeft ? 0.18f : 1);
         }
     }
 
     // ---------- ball ----------
+    float evel; float restX = 480; // where the ball spawns; the level-4 eraser parks above it
     void SpawnBall(bool first)
     {
-        bx = first ? 480 : UnityEngine.Random.Range(170f, 790f); by = 560; bs = B.Spawn; spawnT = 0; ballA = 1; dragging = false;
+        bx = first ? 480 : UnityEngine.Random.Range(170f, 790f); restX = bx; by = 560; bs = B.Spawn; spawnT = 0; ballA = 1; dragging = false;
         rimHit = blocked = scoredShot = false; spin = 0;
     }
 
     bool Tiny => endless ? streak >= 30 : Lvls[level - 1].tiny;
+    float WF => endless ? 90 : 280; // wind push; harder in levels (and no wind in the aim line there)
     float HSpeed => endless ? 110 + 28 * tier : Lvls[level - 1].speed;
     bool HPause => endless ? tier >= 2 : Lvls[level - 1].pause;
     bool HEraser => endless ? tier >= 3 : Lvls[level - 1].eraser;
@@ -427,7 +468,7 @@ public class Game : MonoBehaviour
     {
         var v = LaunchVel(d);
         if (d.magnitude <= 25 || v.y >= -300) return false;
-        vx = v.x; vy = v.y; vy0 = vy; bt = 0; bs = B.Fly; shotsFired++; if (!endless) shotsLeft--; Sfx("shoot"); RefreshHud();
+        vx = v.x; vy = v.y; vy0 = vy; bt = 0; bs = B.Fly; shotsFired++; RefreshHud();
         return true;
     }
 
@@ -467,7 +508,7 @@ public class Game : MonoBehaviour
         }
         if (bs == B.Fly || bs == B.In)
         {
-            bt += dt; vy += G * dt; if (bs == B.Fly) vx += wind * 90 * dt;
+            bt += dt; vy += G * dt; if (bs == B.Fly) vx += wind * WF * dt;
             float py = by;
             if (bs == B.In) { bx = Mathf.Lerp(bx, hx, Mathf.Min(1, 10 * dt)); } else bx += vx * dt;
             by += vy * dt; spin += 600 * Mathf.Sign(vx == 0 ? 1 : vx) * dt;
@@ -527,14 +568,14 @@ public class Game : MonoBehaviour
         {
             float tt = 0.06f * i;
             dots[i - 1].enabled = true;
-            dots[i - 1].transform.position = W(rx + v.x * tt + 0.5f * wind * 90 * tt * tt, ry + v.y * tt + 0.5f * G * tt * tt);
+            dots[i - 1].transform.position = W(rx + v.x * tt + 0.5f * (endless ? wind : 0) * WF * tt * tt, ry + v.y * tt + 0.5f * G * tt * tt);
             dots[i - 1].color = new Color(1, 1, 1, 1 - (float)i / (n + 2));
         }
     }
 
     void Basket()
     {
-        bs = B.In; vx = 0; scoredShot = true; netK = 1; Sfx("swish"); Debug.Log($"[NH] basket dx={bx - hx:F1}");
+        bs = B.In; vx = 0; scoredShot = true; netK = 1; Sfx("shoot"); Debug.Log($"[NH] basket dx={bx - hx:F1}");
         bool clean = !rimHit && !blocked;
         Pop(clean ? "Swish!" : "Nice!", clean ? Red : Orange, 44, true, hx, RimY - 60);
         if (endless)
@@ -557,7 +598,7 @@ public class Game : MonoBehaviour
             if (score > 0 || streak > 0) Pop("score reset!", Red, 34, true, 480, 220);
             score = streak = tier = 0; RefreshHud();
         }
-        else cleanRun = false;
+        else { cleanRun = false; shotsLeft--; RefreshHud(); }
         EndShot();
     }
 
@@ -585,16 +626,17 @@ public class Game : MonoBehaviour
         }
         SetHoop(hx, 150);
         bool er = HEraser; eraser.enabled = er; track.enabled = spd > 0;
-        if (er) { ex += edir * 150 * dt; if (ex < 180) { ex = 180; edir = 1; } else if (ex > 780) { ex = 780; edir = -1; } eraser.transform.position = W(ex, 330); }
+        if (er) { if (endless) { ex += edir * 150 * dt; if (ex < 180) { ex = 180; edir = 1; } else if (ex > 780) { ex = 780; edir = -1; } } else ex = Mathf.SmoothDamp(ex, Mathf.Clamp(hx + (restX >= hx ? 1 : -1) * Mathf.Clamp(Mathf.Abs(restX - hx) * 0.5f, 45f, 130f), 100, 860), ref evel, 0.45f, 320f, dt); eraser.transform.position = W(ex, 330); } // levels: glides after the hoop, halfway between hoop and ball, never over the ball
         bool wn = HWind; windBox.gameObject.SetActive(wn);
         if (wn)
         {
-            windT -= dt; if (windT <= 0 || wind == 0) { windT = 4; wind = new[] { -2, -1, 1, 2 }[UnityEngine.Random.Range(0, 4)]; }
+            windT -= dt; if (windT <= 0 || wind == 0) { windT = endless ? 4 : 2.5f; wind = new[] { -2, -1, 1, 2 }[UnityEngine.Random.Range(0, 4)]; }
             string ar = wind < 0 ? "←" : "→"; windTxt.text = "wind " + (Mathf.Abs(wind) > 1 ? ar + ar : ar);
             int i = 0;
             foreach (Transform c in windBox) if (c.name == "sq") { var rt = (RectTransform)c; rt.anchoredPosition = new Vector2((112 + 21 + ((t * 25 * wind + i * 14) % 40 + 40) % 40) * 2, -(4 + i * 10 + 5) * 2); i++; }
         }
         else wind = 0;
+        if (wn && mode == Mode.Play) { if (!windSrc.isPlaying && windSrc.clip) windSrc.Play(); } else if (windSrc.isPlaying) windSrc.Stop();
     }
 
     void SetHoop(float x, float top)
@@ -677,10 +719,10 @@ public class Game : MonoBehaviour
 
     void Finish()
     {
-        int used = 8 - shotsLeft, st = cleanRun ? 3 : used <= 7 ? 2 : 1;
+        int lost = 3 - shotsLeft, st = lost == 0 ? 3 : lost == 1 ? 2 : 1;
         sv.stars[level] = Mathf.Max(sv.stars[level], st); sv.unlocked = Mathf.Max(sv.unlocked, Mathf.Min(6, level + 1));
         SaveNow(); Go(Mode.Done); doneAge = 0; Sfx("win"); Confetti();
-        doneTitle.text = $"Level {level} cleared!"; doneInfo.text = $"{baskets} baskets · {used} of 8 shots used";
+        doneTitle.text = $"Level {level} cleared!"; doneInfo.text = $"{baskets} baskets · {lost} {(lost == 1 ? "miss" : "misses")}";
         doneNextTxt.text = level >= 6 ? "Endless →" : "Next level →";
         for (int i = 0; i < 3; i++) doneStars[i].color = new Color(1, 1, 1, i < st ? 1 : 0.2f);
     }
