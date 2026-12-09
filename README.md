@@ -2,6 +2,9 @@
 
 A hand-drawn, paper-notebook basketball game built in Unity 6 (2D, URP). Drag back and let go to shoot hoops across six levels, or chain baskets in Endless mode.
 
+## Download
+Grab the latest Windows build from the [Releases page](https://github.com/anthony29ryan/Notebook-Hoops/releases/latest), unzip it, and run `NotebookHoops.exe`.
+
 ## Screenshots
 | | |
 |---|---|
