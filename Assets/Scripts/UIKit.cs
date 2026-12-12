@@ -11,6 +11,16 @@ public static class UIKit
         Orange = H("#E0662A"), Red = H("#DD3333"), Sticky = H("#FFE680"), Paper = H("#FBF8EF");
 
     public static Color H(string hex) { ColorUtility.TryParseHtmlString(hex, out var c); return c; }
+    // Hierarchy label that shows which asset an object uses: "Button Outline 9slice [ui/button_outline_9slice]".
+    public static string Label(string spr, string nice = null)
+    {
+        if (nice == null)
+        {
+            var stem = spr.Substring(spr.LastIndexOf('/') + 1).Replace('_', ' ');
+            nice = char.ToUpper(stem[0]) + stem.Substring(1);
+        }
+        return nice + " [" + spr + "]";
+    }
     public static Sprite S(string p) => Resources.Load<Sprite>("NotebookHoops/" + p);
 
     // Optional fonts: drop PatrickHand.ttf / PermanentMarker.ttf into Resources/NotebookHoops/Fonts.
@@ -32,9 +42,9 @@ public static class UIKit
         return r;
     }
 
-    public static Image Img(Transform p, string spr, float x, float y, float w, float h, bool sliced = false, bool tiled = false)
+    public static Image Img(Transform p, string spr, float x, float y, float w, float h, bool sliced = false, bool tiled = false, string nice = null)
     {
-        var im = R(p, spr, x, y, w, h).gameObject.AddComponent<Image>();
+        var im = R(p, Label(spr, nice), x, y, w, h).gameObject.AddComponent<Image>();
         im.sprite = S(spr);
         im.raycastTarget = false;
         if (sliced || tiled) { im.type = sliced ? Image.Type.Sliced : Image.Type.Tiled; im.pixelsPerUnitMultiplier = 0.5f; } // 0.5 makes 1 texture px = 1 canvas px (borders scale by refPPU/(spritePPU*m))
@@ -44,7 +54,7 @@ public static class UIKit
     public static Text T(Transform p, string s, float x, float y, float w, float h, float size, Color c,
         bool marker = false, TextAnchor a = TextAnchor.UpperLeft)
     {
-        var t = R(p, "t", x, y, w, h).gameObject.AddComponent<Text>();
+        var t = R(p, "Text \"" + (s.Length > 24 ? s.Substring(0, 24) + "…" : s) + "\"", x, y, w, h).gameObject.AddComponent<Text>();
         t.font = marker ? Marker : Body;
         t.text = s; t.fontSize = Mathf.RoundToInt(size * 2); t.color = c; t.alignment = a;
         t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
@@ -57,7 +67,7 @@ public static class UIKit
     {
         string spr = style == 1 ? "ui/button_ink_9slice" : style == 2 ? "ui/sticky_note_9slice" : "ui/button_outline_9slice";
         var im = Img(p, spr, x, y, w, h, true);
-        im.raycastTarget = true;
+        im.raycastTarget = true; im.name = "Button: " + label + " [" + spr + "]";
         T(im.transform, label, 0, 0, w, h, size, style == 1 ? Paper : Ink, false, TextAnchor.MiddleCenter);
         return Wire(im, rot, act);
     }
@@ -84,7 +94,7 @@ public static class UIKit
         if (tape)
         {
             if (tapeX < -900) tapeX = w / 2 - tapeW / 2;
-            var t = Img(im.transform, "ui/tape", tapeX, -tapeH / 2, tapeW, tapeH);
+            var t = Img(im.transform, "ui/tape", tapeX, -tapeH / 2, tapeW, tapeH, false, false, "Tape");
             t.transform.localRotation = Quaternion.Euler(0, 0, -tapeRot);
         }
         return im;
@@ -107,7 +117,7 @@ public static class UIKit
 
     public static Image SoftShadow(RectTransform target, float ox, float oy, float blur, float alpha)
     {
-        var r = new GameObject("shadow", typeof(RectTransform)).GetComponent<RectTransform>();
+        var r = new GameObject("Soft Shadow (procedural)", typeof(RectTransform)).GetComponent<RectTransform>();
         r.SetParent(target.parent, false);
         r.anchorMin = r.anchorMax = new Vector2(0, 1); r.pivot = new Vector2(.5f, .5f);
         var im = r.gameObject.AddComponent<Image>();
@@ -183,3 +193,6 @@ public class SliderDrag : MonoBehaviour, UnityEngine.EventSystems.IPointerDownHa
         int q = Mathf.RoundToInt(v * 100); if (q == last) return; last = q; onValue(v);
     }
 }
+
+// Marks the objects baked into the saved scene so Game can replace them with the live ones at Play.
+public class BakedPreview : MonoBehaviour { }

@@ -57,7 +57,7 @@ public class Game : MonoBehaviour
     Text[] cardStars = new Text[6]; Text bestTxt;
     class PopItem { public Text tx; public float age, x, y; }
     List<PopItem> pops = new List<PopItem>(); List<Image> confetti = new List<Image>(); List<Vector3> cvel = new List<Vector3>(); List<float> cspin = new List<float>();
-    AudioSource sfx, bgm, windSrc; Text fsTxt, resTxt; List<Vector2Int> resList = new List<Vector2Int>(); int resIdx; Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
+    Dictionary<string, AudioSource> sfxSrc = new Dictionary<string, AudioSource>(); AudioSource bgm, windSrc; Transform audioRoot, worldRoot; Text fsTxt, resTxt; List<Vector2Int> resList = new List<Vector2Int>(); int resIdx; 
     Vector2 clickPos;
 
     static Vector3 W(float x, float y) => new Vector3((x - 480) / 100f, (270 - y) / 100f, 0);
@@ -65,22 +65,57 @@ public class Game : MonoBehaviour
     // ---------- setup ----------
     void Awake()
     {
+        // Objects baked into the saved scene (see Tools > Notebook Hoops > Bake Hierarchy Preview) are replaced by the live ones.
+        foreach (var bp in FindObjectsByType<BakedPreview>(FindObjectsSortMode.None)) DestroyImmediate(bp.gameObject);
+        Setup(false);
+    }
+
+    // Editor-only: build everything once so the Hierarchy window shows the full structure without pressing Play.
+    public void BakePreview()
+    {
+        foreach (var bp in FindObjectsByType<BakedPreview>(FindObjectsSortMode.None)) DestroyImmediate(bp.gameObject);
+        Setup(true);
+        foreach (var go in new[] { audioRoot.gameObject, worldRoot.gameObject, canvas.gameObject }) go.AddComponent<BakedPreview>();
+    }
+
+    void Setup(bool preview)
+    {
         I = this;
-        sv = JsonUtility.FromJson<Save>(PlayerPrefs.GetString(KEY, "")) ?? new Save();
+        sv = preview ? new Save() : JsonUtility.FromJson<Save>(PlayerPrefs.GetString(KEY, "")) ?? new Save();
         if (sv.stars == null || sv.stars.Length < 7) sv.stars = new int[7];
         LoadFonts();
         cam = Camera.main; cam.orthographic = true; cam.transform.position = new Vector3(0, 0, -10);
         cam.backgroundColor = H("#E9E8E4"); cam.clearFlags = CameraClearFlags.SolidColor;
-        sfx = gameObject.AddComponent<AudioSource>();
-        bgm = gameObject.AddComponent<AudioSource>(); bgm.clip = Resources.Load<AudioClip>("NotebookHoops/audio/bgm"); bgm.loop = true; if (bgm.clip) bgm.Play();
-        windSrc = gameObject.AddComponent<AudioSource>(); windSrc.clip = Resources.Load<AudioClip>("NotebookHoops/audio/sfx_wind"); windSrc.loop = true;
-        InitDisplay();
-        if (FindAnyObjectByType<EventSystem>() == null)
-            new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
-        BuildWorld(); BuildUI(); ApplyVolume(); RefreshDisplay();
+        BuildAudio(preview);
+        if (!preview)
+        {
+            InitDisplay();
+            if (FindAnyObjectByType<EventSystem>() == null)
+                new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+        }
+        BuildWorld(); BuildUI();
+        if (preview) { Go(Mode.Title); return; }
+        ApplyVolume(); RefreshDisplay();
         var cur = Resources.Load<Texture2D>("NotebookHoops/cursor/cursor"); if (cur) Cursor.SetCursor(cur, new Vector2(5, 4), CursorMode.Auto);
         Go(Mode.Title);
         gameObject.AddComponent<DevShots>();
+    }
+
+    // One child object per sound, each with its clip assigned, so the Hierarchy shows which audio is used where.
+    AudioSource Src(string name, string clip, bool loop = false)
+    {
+        var go = new GameObject(name); go.transform.SetParent(audioRoot, false);
+        var a = go.AddComponent<AudioSource>(); a.playOnAwake = false; a.loop = loop;
+        a.clip = Resources.Load<AudioClip>("NotebookHoops/audio/" + clip); return a;
+    }
+
+    void BuildAudio(bool preview)
+    {
+        audioRoot = new GameObject("Audio").transform;
+        bgm = Src("Music (bgm)", "bgm", true); windSrc = Src("Wind Loop (sfx_wind)", "sfx_wind", true);
+        foreach (var n in new[] { "click", "shoot", "land", "block", "rim", "miss", "win", "lose" })
+            sfxSrc[n] = Src("SFX " + n + " (sfx_" + n + ")", "sfx_" + n);
+        if (!preview && bgm.clip) bgm.Play();
     }
 
     // Dev hook for DevShots: jump to a screen.
@@ -108,35 +143,38 @@ public class Game : MonoBehaviour
         return dotSpr = Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(.5f, .5f), N / 0.06f, 0, SpriteMeshType.FullRect);
     }
 
-    SpriteRenderer SR(string spr, Transform parent, int order, float x = 0, float y = 0)
+    SpriteRenderer SR(string spr, Transform parent, int order, float x = 0, float y = 0, string nice = null)
     {
-        var go = new GameObject(spr); go.transform.SetParent(parent, false); go.transform.localPosition = new Vector3(x, y, 0);
+        var go = new GameObject(Label(spr, nice)); go.transform.SetParent(parent, false); go.transform.localPosition = new Vector3(x, y, 0);
         var r = go.AddComponent<SpriteRenderer>(); r.sprite = spr == "fx/aim_dot" ? CrispDot() : S(spr); r.sortingOrder = order; return r;
     }
 
+    Transform Group(string name, Transform parent) { var t = new GameObject(name).transform; t.SetParent(parent, false); return t; }
+
     void BuildWorld()
     {
-        var root = new GameObject("World").transform;
-        var bg = SR("ui/paper_tile_64", root, -100); bg.drawMode = SpriteDrawMode.Tiled; bg.size = new Vector2(40, 24);
-        var m = SR("ui/margin_line", root, -99, -4.1f, 0); m.drawMode = SpriteDrawMode.Tiled; m.size = new Vector2(0.02f, 24);
-        foreach (float py in new[] { 150f, 300f, 450f }) SR("ui/punch_hole", root, -99).transform.position = W(35, py + 11);
-        SR("ui/coffee_ring", root, -98).transform.position = W(900, 500);
+        var root = worldRoot = new GameObject("World").transform;
+        var back = Group("Notebook Page", root);
+        var bg = SR("ui/paper_tile_64", back, -100, 0, 0, "Paper"); bg.drawMode = SpriteDrawMode.Tiled; bg.size = new Vector2(40, 24);
+        var m = SR("ui/margin_line", back, -99, -4.1f, 0, "Margin Line"); m.drawMode = SpriteDrawMode.Tiled; m.size = new Vector2(0.02f, 24);
+        foreach (float py in new[] { 150f, 300f, 450f }) SR("ui/punch_hole", back, -99, 0, 0, "Punch Hole").transform.position = W(35, py + 11);
+        SR("ui/coffee_ring", back, -98, 0, 0, "Coffee Ring").transform.position = W(900, 500);
 
-        hoop = new GameObject("Hoop").transform; hoop.SetParent(root, false);
-        SR("sprites/hoop_backboard", hoop, 0, 0, -0.5f);
-        SR("sprites/hoop_rim_back", hoop, 1, 0, -0.94f);
-        netPivot = new GameObject("NetPivot").transform; netPivot.SetParent(hoop, false); netPivot.localPosition = new Vector3(0, -0.96f, 0);
-        SR("sprites/hoop_net", netPivot, 4, 0, -0.23f);
-        SR("sprites/hoop_rim_front", hoop, 5, 0, -0.94f);
+        hoop = Group("Hoop", root);
+        SR("sprites/hoop_backboard", hoop, 0, 0, -0.5f, "Backboard");
+        SR("sprites/hoop_rim_back", hoop, 1, 0, -0.94f, "Rim (back)");
+        netPivot = Group("Net Pivot", hoop); netPivot.localPosition = new Vector3(0, -0.96f, 0);
+        SR("sprites/hoop_net", netPivot, 4, 0, -0.23f, "Net");
+        SR("sprites/hoop_rim_front", hoop, 5, 0, -0.94f, "Rim (front)");
 
-        ball = SR("sprites/ball_256", root, 3); shadow = SR("sprites/ball_shadow", root, -50);
-        worldPlay = new GameObject("PlayOnly").transform; worldPlay.SetParent(root, false);
-        eraser = SR("sprites/eraser", worldPlay, 2); eraser.transform.rotation = Quaternion.Euler(0, 0, 4);
-        track = SR("fx/dash_segment", worldPlay, -10); track.drawMode = SpriteDrawMode.Tiled; track.size = new Vector2(6.8f, 0.04f);
+        ball = SR("sprites/ball_256", root, 3, 0, 0, "Ball"); shadow = SR("sprites/ball_shadow", root, -50, 0, 0, "Ball Shadow");
+        worldPlay = Group("Gameplay Only", root);
+        eraser = SR("sprites/eraser", worldPlay, 2, 0, 0, "Eraser"); eraser.transform.rotation = Quaternion.Euler(0, 0, 4);
+        track = SR("fx/dash_segment", worldPlay, -10, 0, 0, "Hoop Track"); track.drawMode = SpriteDrawMode.Tiled; track.size = new Vector2(6.8f, 0.04f);
         track.transform.position = new Vector3(0.2f, 1.24f, 0);
-        band = SR("fx/dash_segment", worldPlay, 7); band.drawMode = SpriteDrawMode.Tiled; band.size = new Vector2(1, 0.04f);
-        ring = SR("fx/aim_dot", worldPlay, 7); ring.transform.localScale = Vector3.one * 2.5f;
-        for (int i = 0; i < dots.Length; i++) dots[i] = SR("fx/aim_dot", worldPlay, 7);
+        band = SR("fx/dash_segment", worldPlay, 7, 0, 0, "Drag Band"); band.drawMode = SpriteDrawMode.Tiled; band.size = new Vector2(1, 0.04f);
+        ring = SR("fx/aim_dot", worldPlay, 7, 0, 0, "Aim Ring"); ring.transform.localScale = Vector3.one * 2.5f;
+        for (int i = 0; i < dots.Length; i++) { dots[i] = SR("fx/aim_dot", worldPlay, 7, 0, 0, "Aim Dot " + (i + 1)); }
     }
 
     RectTransform Panel(string name, float delay = -1)
@@ -188,11 +226,11 @@ public class Game : MonoBehaviour
 
     void BuildUI()
     {
-        var cgo = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        var cgo = new GameObject("UI Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         canvas = cgo.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         var cs = cgo.GetComponent<CanvasScaler>(); cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         cs.referenceResolution = new Vector2(1920, 1080); cs.matchWidthOrHeight = 0.5f;
-        stage = new GameObject("Stage", typeof(RectTransform)).GetComponent<RectTransform>();
+        stage = new GameObject("UI Stage (960x540 design space)", typeof(RectTransform)).GetComponent<RectTransform>();
         stage.SetParent(cgo.transform, false); stage.sizeDelta = new Vector2(1920, 1080);
 
         // ---- Title ----
@@ -347,8 +385,7 @@ public class Game : MonoBehaviour
     // ---------- flow ----------
     public void Sfx(string n)
     {
-        if (!clips.TryGetValue(n, out var c)) clips[n] = c = Resources.Load<AudioClip>("NotebookHoops/audio/sfx_" + n);
-        if (c != null) sfx.PlayOneShot(c);
+        if (sfxSrc.TryGetValue(n, out var a) && a.clip) a.PlayOneShot(a.clip);
     }
 
     void Go(Mode m)
@@ -416,7 +453,7 @@ public class Game : MonoBehaviour
     void ApplyVolume()
     {
         AudioListener.volume = sv.muted ? 0 : sv.vol / 100f; // amplitude v/100 == 20*log10(v/100) dB
-        sfx.volume = sv.fx / 100f; bgm.volume = 0.4f * sv.music / 100f; windSrc.volume = 0.5f * sv.fx / 100f;
+        foreach (var a in sfxSrc.Values) a.volume = sv.fx / 100f; bgm.volume = 0.4f * sv.music / 100f; windSrc.volume = 0.5f * sv.fx / 100f;
         SaveNow(); RefreshVol();
     }
 

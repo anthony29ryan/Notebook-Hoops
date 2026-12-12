@@ -1,0 +1,346 @@
+# Scene hierarchy
+
+Open `Assets/Scenes/SampleScene.unity` and the **Hierarchy** window shows the whole game. Objects are named
+`Label [asset path]`, so you can see which asset each one uses straight from its name (select one and the Inspector shows the same asset on its `Sprite Renderer`, `Image`, `Audio Source` or `Text` component).
+
+| Root object | What it is |
+|---|---|
+| **Main Camera** | Orthographic 2D camera (size 2.7, solid paper-grey background) |
+| **Global Light 2D** | URP 2D light |
+| **GameManager** | The `Game` script: game rules, physics, input, save data. It builds everything below. |
+| **Audio** | One child per sound, each with its clip assigned: music, wind loop and 8 sound effects |
+| **World** | Everything in the game world: `Notebook Page` (paper, margin line, punch holes, coffee ring), `Hoop` (backboard, rims, net), `Ball`, `Ball Shadow`, and `Gameplay Only` (eraser, hoop track, drag band, aim dots) |
+| **UI Canvas → UI Stage** | All screens as panels: Title, Levels, Settings, Exit, HUD, Pause, Done, Over, plus confetti |
+
+## How it is built
+
+The game is code-driven: `GameManager` creates the World, Audio and UI objects in `Game.Setup()`. To make the structure
+visible without pressing Play, the menu **Tools → Notebook Hoops → Bake Hierarchy Preview** runs the same code in the editor and
+saves the result into the scene. When you press Play, `Game.Awake()` removes those preview objects (they carry a `BakedPreview`
+component) and builds the live ones, so the hierarchy during Play is the same. Parent-child nesting is used throughout:
+a sticky note holds its tape and text, a button holds its label, the hoop holds its parts, panels hold their buttons.
+
+Which asset each object uses is listed in [`AssetsUsed/ASSETS_USED.md`](../AssetsUsed/ASSETS_USED.md).
+
+## Full tree
+
+```
+- Main Camera
+- Global Light 2D
+- GameManager
+- Audio
+  - Music (bgm)  → clip: bgm
+  - Wind Loop (sfx_wind)  → clip: sfx_wind
+  - SFX click (sfx_click)  → clip: sfx_click
+  - SFX shoot (sfx_shoot)  → clip: sfx_shoot
+  - SFX land (sfx_land)  → clip: sfx_land
+  - SFX block (sfx_block)  → clip: sfx_block
+  - SFX rim (sfx_rim)  → clip: sfx_rim
+  - SFX miss (sfx_miss)  → clip: sfx_miss
+  - SFX win (sfx_win)  → clip: sfx_win
+  - SFX lose (sfx_lose)  → clip: sfx_lose
+- World
+  - Notebook Page
+    - Paper [ui/paper_tile_64]  → sprite: paper_tile_64
+    - Margin Line [ui/margin_line]  → sprite: margin_line
+    - Punch Hole [ui/punch_hole]  → sprite: punch_hole
+    - Punch Hole [ui/punch_hole]  → sprite: punch_hole
+    - Punch Hole [ui/punch_hole]  → sprite: punch_hole
+    - Coffee Ring [ui/coffee_ring]  → sprite: coffee_ring
+  - Hoop
+    - Backboard [sprites/hoop_backboard]  → sprite: hoop_backboard
+    - Rim (back) [sprites/hoop_rim_back]  → sprite: hoop_rim_back
+    - Net Pivot
+      - Net [sprites/hoop_net]  → sprite: hoop_net
+    - Rim (front) [sprites/hoop_rim_front]  → sprite: hoop_rim_front
+  - Ball [sprites/ball_256]  → sprite: ball_256
+  - Ball Shadow [sprites/ball_shadow]  → sprite: ball_shadow
+  - Gameplay Only
+    - Eraser [sprites/eraser]  → sprite: eraser
+    - Hoop Track [fx/dash_segment]  → sprite: dash_segment
+    - Drag Band [fx/dash_segment]  → sprite: dash_segment
+    - Aim Ring [fx/aim_dot]
+    - Aim Dot 1 [fx/aim_dot]
+    - Aim Dot 2 [fx/aim_dot]
+    - Aim Dot 3 [fx/aim_dot]
+    - Aim Dot 4 [fx/aim_dot]
+    - Aim Dot 5 [fx/aim_dot]
+    - Aim Dot 6 [fx/aim_dot]
+    - Aim Dot 7 [fx/aim_dot]
+    - Aim Dot 8 [fx/aim_dot]
+    - Aim Dot 9 [fx/aim_dot]
+    - Aim Dot 10 [fx/aim_dot]
+    - Aim Dot 11 [fx/aim_dot]
+- UI Canvas
+  - UI Stage (960x540 design space)
+    - Title
+      - titleText
+        - Text "Notebook"  → font: PermanentMarker
+        - Text "Hoops"  → font: PermanentMarker
+        - Title underline [ui/title_underline]  → sprite: title_underline
+      - Soft Shadow (procedural)
+      - Sticky note 9slice [ui/sticky_note_9slice]  → sprite: sticky_note_9slice
+        - Tape [ui/tape]  → sprite: tape
+        - Text "Play"  → font: PatrickHand
+      - Button: Settings [ui/button_outline_9slice]  → sprite: button_outline_9slice
+        - Text "Settings"  → font: PatrickHand
+      - Button: Exit [ui/button_outline_9slice]  → sprite: button_outline_9slice
+        - Text "Exit"  → font: PatrickHand
+      - Text "drag + release to shoot …"  → font: PatrickHand
+    - Levels
+      - h
+        - Text "Pick a level"  → font: PermanentMarker
+      - Button: ← back [ui/button_outline_9slice]  → sprite: button_outline_9slice
+        - Text "← back"  → font: PatrickHand
+      - Index card 9slice [ui/index_card_9slice]  → sprite: index_card_9slice
+        - Text "1"  → font: PermanentMarker
+        - Text "Warm-up"  → font: PatrickHand
+        - Text ""  → font: PatrickHand
+      - Index card 9slice [ui/index_card_9slice]  → sprite: index_card_9slice
+        - Text "2"  → font: PermanentMarker
+        - Text "On the move"  → font: PatrickHand
+        - Text ""  → font: PatrickHand
+      - Index card 9slice [ui/index_card_9slice]  → sprite: index_card_9slice
+        - Text "3"  → font: PermanentMarker
+        - Text "Speed up"  → font: PatrickHand
+        - Text ""  → font: PatrickHand
+      - Index card 9slice [ui/index_card_9slice]  → sprite: index_card_9slice
+        - Text "4"  → font: PermanentMarker
+        - Text "Eraser block"  → font: PatrickHand
+        - Text ""  → font: PatrickHand
+      - Index card 9slice [ui/index_card_9slice]  → sprite: index_card_9slice
+        - Text "5"  → font: PermanentMarker
+        - Text "Windy page"  → font: PatrickHand
+        - Text ""  → font: PatrickHand
+      - Index card 9slice [ui/index_card_9slice]  → sprite: index_card_9slice
+        - Text "6"  → font: PermanentMarker
+        - Text "Tiny hoop"  → font: PatrickHand
+        - Text ""  → font: PatrickHand
+      - Soft Shadow (procedural)
+      - Sticky note 9slice [ui/sticky_note_9slice]  → sprite: sticky_note_9slice
+        - Text "Endless ∞"  → font: PermanentMarker
+        - Text "Chain baskets for a mult…"  → font: PatrickHand
+        - Text ""  → font: PatrickHand
+    - Settings
+      - h
+        - Text "Settings"  → font: PermanentMarker
+      - Button: ← back [ui/button_outline_9slice]  → sprite: button_outline_9slice
+        - Text "← back"  → font: PatrickHand
+      - Text "Master"  → font: PatrickHand
+      - Button circle [ui/button_circle]  → sprite: button_circle
+        - Text "−"  → font: PatrickHand
+      - Score box [ui/score_box]
+      - Hatch orange tile [ui/hatch_orange_tile]  → sprite: hatch_orange_tile
+      - Score box [ui/score_box]
+      - Button circle [ui/button_circle]  → sprite: button_circle
+        - Text "+"  → font: PatrickHand
+      - Text ""  → font: PatrickHand
+      - Text "Music"  → font: PatrickHand
+      - Button circle [ui/button_circle]  → sprite: button_circle
+        - Text "−"  → font: PatrickHand
+      - Score box [ui/score_box]
+      - Hatch orange tile [ui/hatch_orange_tile]  → sprite: hatch_orange_tile
+      - Score box [ui/score_box]
+      - Button circle [ui/button_circle]  → sprite: button_circle
+        - Text "+"  → font: PatrickHand
+      - Text ""  → font: PatrickHand
+      - Text "Effects"  → font: PatrickHand
+      - Button circle [ui/button_circle]  → sprite: button_circle
+        - Text "−"  → font: PatrickHand
+      - Score box [ui/score_box]
+      - Hatch orange tile [ui/hatch_orange_tile]  → sprite: hatch_orange_tile
+      - Score box [ui/score_box]
+      - Button circle [ui/button_circle]  → sprite: button_circle
+        - Text "+"  → font: PatrickHand
+      - Text ""  → font: PatrickHand
+      - Score box [ui/score_box]  → sprite: score_box
+        - Check [ui/check]  → sprite: check
+      - Text "Mute everything"  → font: PatrickHand
+      - Text "(or press M)"  → font: PatrickHand
+      - Text "Display"  → font: PatrickHand
+      - Button:  [ui/button_outline_9slice]  → sprite: button_outline_9slice
+        - Text ""  → font: PatrickHand
+      - Text "Resolution"  → font: PatrickHand
+      - Button: ◀ [ui/button_outline_9slice]  → sprite: button_outline_9slice
+        - Text "◀"  → font: PatrickHand
+      - Text ""  → font: PatrickHand
+      - Button: ▶ [ui/button_outline_9slice]  → sprite: button_outline_9slice
+        - Text "▶"  → font: PatrickHand
+    - Exit
+      - Score box [ui/score_box]
+      - Soft Shadow (procedural)
+      - Sticky note 9slice [ui/sticky_note_9slice]  → sprite: sticky_note_9slice
+        - Tape [ui/tape]  → sprite: tape
+        - Text "Leave the game?"  → font: PermanentMarker
+        - Button: Stay [ui/button_outline_9slice]  → sprite: button_outline_9slice
+          - Text "Stay"  → font: PatrickHand
+        - Button: Exit [ui/button_ink_9slice]  → sprite: button_ink_9slice
+          - Text "Exit"  → font: PatrickHand
+    - HUD
+      - Button circle [ui/button_circle]  → sprite: button_circle
+        - Icon pause [ui/icon_pause]  → sprite: icon_pause
+      - Button circle [ui/button_circle]  → sprite: button_circle
+        - Icon sound [ui/icon_sound]  → sprite: icon_sound
+      - lvl
+        - Text "Score:"  → font: PatrickHand
+        - Score box [ui/score_box]  → sprite: score_box
+          - Check [ui/check]  → sprite: check
+        - Score box [ui/score_box]  → sprite: score_box
+          - Check [ui/check]  → sprite: check
+        - Score box [ui/score_box]  → sprite: score_box
+          - Check [ui/check]  → sprite: check
+        - Score box [ui/score_box]  → sprite: score_box
+          - Check [ui/check]  → sprite: check
+        - Score box [ui/score_box]  → sprite: score_box
+          - Check [ui/check]  → sprite: check
+        - Text "Shots:"  → font: PatrickHand
+        - Ball 256 [sprites/ball_256]  → sprite: ball_256
+        - Ball 256 [sprites/ball_256]  → sprite: ball_256
+        - Ball 256 [sprites/ball_256]  → sprite: ball_256
+        - Button outline 9slice [ui/button_outline_9slice]  → sprite: button_outline_9slice
+          - Text "drag back, let go to sho…"  → font: PatrickHand
+        - Soft Shadow (procedural)
+        - Sticky note 9slice [ui/sticky_note_9slice]  → sprite: sticky_note_9slice
+          - Tape [ui/tape]  → sprite: tape
+          - Text ""  → font: PatrickHand
+          - Text ""  → font: PatrickHand
+      - end
+        - Text "score"  → font: PatrickHand
+        - Text "0"  → font: PermanentMarker
+        - Text "best: 0"  → font: PatrickHand
+        - Multiplier badge [ui/multiplier_badge]  → sprite: multiplier_badge
+          - Text "×2"  → font: PermanentMarker
+          - Text ""  → font: PatrickHand
+        - Text "speed 1"  → font: PatrickHand
+        - Text "a miss resets your score"  → font: PatrickHand
+        - Text "page 1"  → font: PatrickHand
+      - wind
+        - Text "wind →→"  → font: PatrickHand
+        - sq  → sprite: wind_squiggle
+        - sq  → sprite: wind_squiggle
+        - sq  → sprite: wind_squiggle
+      - Text "drag me back ↓"  → font: PatrickHand
+      - Text ""  → font: PatrickHand
+    - Pause
+      - Score box [ui/score_box]
+      - Soft Shadow (procedural)
+      - Sticky note 9slice [ui/sticky_note_9slice]  → sprite: sticky_note_9slice
+        - Tape [ui/tape]  → sprite: tape
+        - Text "Paused"  → font: PermanentMarker
+        - Button: Resume [ui/button_ink_9slice]  → sprite: button_ink_9slice
+          - Text "Resume"  → font: PatrickHand
+        - Button: Restart level [ui/button_outline_9slice]  → sprite: button_outline_9slice
+          - Text "Restart level"  → font: PatrickHand
+        - Button: Exit to menu [ui/button_outline_9slice]  → sprite: button_outline_9slice
+          - Text "Exit to menu"  → font: PatrickHand
+        - Text "sound"  → font: PatrickHand
+        - Button circle [ui/button_circle]  → sprite: button_circle
+          - Text "−"  → font: PatrickHand
+        - Score box [ui/score_box]
+        - Hatch orange tile [ui/hatch_orange_tile]  → sprite: hatch_orange_tile
+        - Score box [ui/score_box]
+        - Button circle [ui/button_circle]  → sprite: button_circle
+          - Text "+"  → font: PatrickHand
+        - Text ""  → font: PatrickHand
+        - Score box [ui/score_box]  → sprite: score_box
+          - Check [ui/check]  → sprite: check
+        - Text "mute (M)"  → font: PatrickHand
+    - Done
+      - Score box [ui/score_box]
+      - Soft Shadow (procedural)
+      - Sticky note 9slice [ui/sticky_note_9slice]  → sprite: sticky_note_9slice
+        - Tape [ui/tape]  → sprite: tape
+        - Text ""  → font: PermanentMarker
+        - Star filled [ui/star_filled]  → sprite: star_filled
+        - Star filled [ui/star_filled]  → sprite: star_filled
+        - Star filled [ui/star_filled]  → sprite: star_filled
+        - Text ""  → font: PatrickHand
+        - Text "press space to continue"  → font: PatrickHand
+        - Button: Menu [ui/button_outline_9slice]  → sprite: button_outline_9slice
+          - Text "Menu"  → font: PatrickHand
+        - Button: Retry [ui/button_outline_9slice]  → sprite: button_outline_9slice
+          - Text "Retry"  → font: PatrickHand
+        - Button: Next level → [ui/button_ink_9slice]  → sprite: button_ink_9slice
+          - Text "Next level →"  → font: PatrickHand
+    - Over
+      - Score box [ui/score_box]
+      - Score box [ui/score_box]
+        - Text "Out of shots!"  → font: PermanentMarker
+        - Score box [ui/score_box]  → sprite: score_box
+          - Check [ui/check]  → sprite: check
+        - Score box [ui/score_box]  → sprite: score_box
+          - Check [ui/check]  → sprite: check
+        - Score box [ui/score_box]  → sprite: score_box
+          - Check [ui/check]  → sprite: check
+        - Score box [ui/score_box]  → sprite: score_box
+          - Check [ui/check]  → sprite: check
+        - Score box [ui/score_box]  → sprite: score_box
+          - Check [ui/check]  → sprite: check
+        - Text ""  → font: PatrickHand
+        - Text "Tip: pull further back f…"  → font: PatrickHand
+        - Button: Menu [ui/button_outline_9slice]  → sprite: button_outline_9slice
+          - Text "Menu"  → font: PatrickHand
+        - Button: Try again [ui/button_ink_9slice]  → sprite: button_ink_9slice
+          - Text "Try again"  → font: PatrickHand
+    - Score box [ui/score_box]
+    - Confetti star [fx/confetti_star]  → sprite: confetti_star
+    - Confetti sparkle [fx/confetti_sparkle]  → sprite: confetti_sparkle
+    - Confetti dot [fx/confetti_dot]  → sprite: confetti_dot
+    - Confetti check [fx/confetti_check]  → sprite: confetti_check
+    - Confetti squiggle [fx/confetti_squiggle]  → sprite: confetti_squiggle
+    - Confetti star [fx/confetti_star]  → sprite: confetti_star
+    - Confetti sparkle [fx/confetti_sparkle]  → sprite: confetti_sparkle
+    - Confetti dot [fx/confetti_dot]  → sprite: confetti_dot
+    - Confetti check [fx/confetti_check]  → sprite: confetti_check
+    - Confetti squiggle [fx/confetti_squiggle]  → sprite: confetti_squiggle
+    - Confetti star [fx/confetti_star]  → sprite: confetti_star
+    - Confetti sparkle [fx/confetti_sparkle]  → sprite: confetti_sparkle
+    - Confetti dot [fx/confetti_dot]  → sprite: confetti_dot
+    - Confetti check [fx/confetti_check]  → sprite: confetti_check
+    - Confetti squiggle [fx/confetti_squiggle]  → sprite: confetti_squiggle
+    - Confetti star [fx/confetti_star]  → sprite: confetti_star
+    - Confetti sparkle [fx/confetti_sparkle]  → sprite: confetti_sparkle
+    - Confetti dot [fx/confetti_dot]  → sprite: confetti_dot
+    - Confetti check [fx/confetti_check]  → sprite: confetti_check
+    - Confetti squiggle [fx/confetti_squiggle]  → sprite: confetti_squiggle
+    - Confetti star [fx/confetti_star]  → sprite: confetti_star
+    - Confetti sparkle [fx/confetti_sparkle]  → sprite: confetti_sparkle
+    - Confetti dot [fx/confetti_dot]  → sprite: confetti_dot
+    - Confetti check [fx/confetti_check]  → sprite: confetti_check
+    - Confetti squiggle [fx/confetti_squiggle]  → sprite: confetti_squiggle
+    - Confetti star [fx/confetti_star]  → sprite: confetti_star
+    - Confetti sparkle [fx/confetti_sparkle]  → sprite: confetti_sparkle
+    - Confetti dot [fx/confetti_dot]  → sprite: confetti_dot
+    - Confetti check [fx/confetti_check]  → sprite: confetti_check
+    - Confetti squiggle [fx/confetti_squiggle]  → sprite: confetti_squiggle
+    - Confetti star [fx/confetti_star]  → sprite: confetti_star
+    - Confetti sparkle [fx/confetti_sparkle]  → sprite: confetti_sparkle
+    - Confetti dot [fx/confetti_dot]  → sprite: confetti_dot
+    - Confetti check [fx/confetti_check]  → sprite: confetti_check
+    - Confetti squiggle [fx/confetti_squiggle]  → sprite: confetti_squiggle
+    - Confetti star [fx/confetti_star]  → sprite: confetti_star
+    - Confetti sparkle [fx/confetti_sparkle]  → sprite: confetti_sparkle
+    - Confetti dot [fx/confetti_dot]  → sprite: confetti_dot
+    - Confetti check [fx/confetti_check]  → sprite: confetti_check
+    - Confetti squiggle [fx/confetti_squiggle]  → sprite: confetti_squiggle
+    - Confetti star [fx/confetti_star]  → sprite: confetti_star
+    - Confetti sparkle [fx/confetti_sparkle]  → sprite: confetti_sparkle
+    - Confetti dot [fx/confetti_dot]  → sprite: confetti_dot
+    - Confetti check [fx/confetti_check]  → sprite: confetti_check
+    - Confetti squiggle [fx/confetti_squiggle]  → sprite: confetti_squiggle
+    - Confetti star [fx/confetti_star]  → sprite: confetti_star
+    - Confetti sparkle [fx/confetti_sparkle]  → sprite: confetti_sparkle
+    - Confetti dot [fx/confetti_dot]  → sprite: confetti_dot
+    - Confetti check [fx/confetti_check]  → sprite: confetti_check
+    - Confetti squiggle [fx/confetti_squiggle]  → sprite: confetti_squiggle
+    - Confetti star [fx/confetti_star]  → sprite: confetti_star
+    - Confetti sparkle [fx/confetti_sparkle]  → sprite: confetti_sparkle
+    - Confetti dot [fx/confetti_dot]  → sprite: confetti_dot
+    - Confetti check [fx/confetti_check]  → sprite: confetti_check
+    - Confetti squiggle [fx/confetti_squiggle]  → sprite: confetti_squiggle
+    - Confetti star [fx/confetti_star]  → sprite: confetti_star
+    - Confetti sparkle [fx/confetti_sparkle]  → sprite: confetti_sparkle
+    - Confetti dot [fx/confetti_dot]  → sprite: confetti_dot
+    - Confetti check [fx/confetti_check]  → sprite: confetti_check
+    - Confetti squiggle [fx/confetti_squiggle]  → sprite: confetti_squiggle
+```
