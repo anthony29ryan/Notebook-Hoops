@@ -35,7 +35,7 @@ Grab the latest Windows build from the [Releases page](https://github.com/anthon
 All UI is built at runtime from `Assets/Scripts/Game.cs` and `UIKit.cs`; art, fonts and audio live in `Assets/Resources/NotebookHoops`. Large binary assets are stored with Git LFS.
 
 ## Project docs
-- [Scene hierarchy](docs/HIERARCHY.md): how the Hierarchy is organised and which asset each object uses
+- [Scene hierarchy](docs/HIERARCHY.md): how the Hierarchy is organized and which asset each object uses
 - [Assets used](AssetsUsed/ASSETS_USED.md): every sprite, sound and font in the game (also as [AssetsUsed.zip](AssetsUsed.zip))
 
 ## Notes

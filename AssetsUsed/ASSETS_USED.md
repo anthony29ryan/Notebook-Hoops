@@ -56,4 +56,4 @@ Every asset the game uses, grouped by type. The right-hand column says where it 
 
 Not shipped because the game does not use them: `cross.png`, `motion_lines.png`, `star_empty.png`, `sfx_swish.wav`.
 
-Sound sources: the shoot, rim, block, click, wind and music sounds were chosen by the project owner; the remaining sounds, the sprites, UI art and confetti come from the design handoff. Fonts: Patrick Hand and Permanent Marker (Google Fonts). Check each source's licence before reusing outside this project.
+Sound sources: the shoot, rim, block, click, wind and music sounds were chosen by the project owner; the remaining sounds, the sprites, UI art and confetti come from the design handoff. Fonts: Patrick Hand and Permanent Marker (Google Fonts). Check each source's license before reusing outside this project.

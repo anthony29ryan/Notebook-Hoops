@@ -51,7 +51,7 @@ public class DevShots : MonoBehaviour
 
     IEnumerator Ready() { float t = 0; while (!g.DevReady && t < 5) { t += Time.deltaTime; yield return null; } yield return new WaitForSeconds(0.4f); }
 
-    // Aim a level-1 shot to cross the rim `off` px right of the hoop centre (pull y 120 -> ~0.85s to the rim).
+    // Aim a level-1 shot to cross the rim `off` px right of the hoop center (pull y 120 -> ~0.85s to the rim).
     IEnumerator Shot(float off)
     {
         float vx = (g.DevHoopX + off - g.DevBallX) / 0.85f;

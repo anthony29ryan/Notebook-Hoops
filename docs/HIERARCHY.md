@@ -5,7 +5,7 @@ Open `Assets/Scenes/SampleScene.unity` and the **Hierarchy** window shows the wh
 
 | Root object | What it is |
 |---|---|
-| **Main Camera** | Orthographic 2D camera (size 2.7, solid paper-grey background) |
+| **Main Camera** | Orthographic 2D camera (size 2.7, solid paper-gray background) |
 | **Global Light 2D** | URP 2D light |
 | **GameManager** | The `Game` script: game rules, physics, input, save data. It builds everything below. |
 | **Audio** | One child per sound, each with its clip assigned: music, wind loop and 8 sound effects |
