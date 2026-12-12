@@ -66,14 +66,21 @@ public class Game : MonoBehaviour
     void Awake()
     {
         // Objects baked into the saved scene (see Tools > Notebook Hoops > Bake Hierarchy Preview) are replaced by the live ones.
-        foreach (var bp in FindObjectsByType<BakedPreview>(FindObjectsSortMode.None)) DestroyImmediate(bp.gameObject);
+        ClearBaked();
         Setup(false);
+    }
+
+    // Removes the preview objects (root objects named like the ones Setup creates, other than this GameManager).
+    void ClearBaked()
+    {
+        foreach (var r in gameObject.scene.GetRootGameObjects())
+            if (r.name == "Audio" || r.name == "World" || r.name == "UI Canvas") DestroyImmediate(r);
     }
 
     // Editor-only: build everything once so the Hierarchy window shows the full structure without pressing Play.
     public void BakePreview()
     {
-        foreach (var bp in FindObjectsByType<BakedPreview>(FindObjectsSortMode.None)) DestroyImmediate(bp.gameObject);
+        ClearBaked();
         Setup(true);
         foreach (var go in new[] { audioRoot.gameObject, worldRoot.gameObject, canvas.gameObject }) go.AddComponent<BakedPreview>();
     }
